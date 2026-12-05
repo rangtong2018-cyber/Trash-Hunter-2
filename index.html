@@ -241,7 +241,7 @@ const TEAM=[['✅\nตรวจสอบ','tCheck'],['👥\nผู้เล่�
 function show(n){const menu=staff?TEAM:PLAYER,on=menu[n][1].split(' ');document.querySelectorAll('main section').forEach(s=>s.hidden=!on.includes(s.id));[...$('nav').children].forEach((b,k)=>b.className=k===n?'on':'');scrollTo(0,0);
 const dx=n>=(show.c||0)?'40px':'-40px';show.c=n;
 document.querySelectorAll('main section:not([hidden])').forEach(s=>{s.classList.remove('swap');if($('cover').hidden){s.style.setProperty('--dx',dx);void s.offsetWidth;s.classList.add('swap')}})}
-function enter(){try{sessionStorage.setItem(SESSION,JSON.stringify(staff?{staff}:{me,h:S.users[me].h}))}catch(e){}$('nav').replaceChildren(...(staff?TEAM:PLAYER).map((m,k)=>button(m[0],'',()=>show(k))));$('hud').hidden=!!staff;$('msg').textContent=$('rmsg').textContent=$('lmsg').textContent='';draw();show(0);
+function enter(){try{const v=JSON.stringify(staff?{staff}:{me,h:S.users[me].h});sessionStorage.setItem(SESSION,v);localStorage.setItem(SESSION,v)}catch(e){}$('nav').replaceChildren(...(staff?TEAM:PLAYER).map((m,k)=>button(m[0],'',()=>show(k))));$('hud').hidden=!!staff;$('msg').textContent=$('rmsg').textContent=$('lmsg').textContent='';draw();show(0);
 $('cover').classList.add('out');document.querySelector('main').classList.add('in');party();setTimeout(()=>$('cover').hidden=true,950)}
 function openLogin(){$('start').hidden=true;$('login').hidden=false;role(false)}
 function role(t){$('fp').hidden=t;$('ft').hidden=!t;$('rp').className=t?'':'go';$('rt').className=t?'go':'';$('lmsg').textContent=''}
@@ -259,7 +259,7 @@ $('ft').onsubmit=e=>{e.preventDefault();if(!ready)return $('lmsg').textContent='
 if(!n.startsWith('ทีมงาน')||n.length<7)return $('lmsg').textContent='พิมพ์คำว่า ทีมงาน ตามด้วยชื่อ';
 if($('code').value!==TEAM_CODE)return $('lmsg').textContent='รหัสลับทีมงานไม่ถูกต้อง';
 staff=n;me=null;e.target.reset();enter()};
-$('logout').onclick=()=>{try{sessionStorage.removeItem('th2login')}catch(e){}closeProfile();me=staff=null;$('form').reset();const c=$('cover');c.hidden=false;c.classList.remove('out');document.querySelector('main').classList.remove('in');role(false);scrollTo(0,0)};
+$('logout').onclick=()=>{try{sessionStorage.removeItem('th2login');localStorage.removeItem('th2login')}catch(e){}closeProfile();me=staff=null;$('form').reset();const c=$('cover');c.hidden=false;c.classList.remove('out');document.querySelector('main').classList.remove('in');role(false);scrollTo(0,0)};
 FACES.forEach(f=>$('faces').append(button(f,'',()=>{delete S.users[me].photo;S.users[me].face=f;save();draw()})));
 $('rform').onsubmit=e=>{e.preventDefault();const text=$('text').value.trim();if(!text)return $('rmsg').textContent='พิมพ์ข้อความก่อนส่ง';S.notes.unshift({t:Date.now(),from:me||staff,kind:$('kind').value,text});save();$('text').value='';$('rmsg').textContent='ส่งแล้ว ขอบคุณครับ';draw()};
 async function read(f){const h=await hash(await f.arrayBuffer());const bm=await createImageBitmap(f),c=el('canvas'),s=Math.min(1,320/Math.max(bm.width,bm.height));c.width=bm.width*s;c.height=bm.height*s;c.getContext('2d').drawImage(bm,0,0,c.width,c.height);
@@ -386,7 +386,7 @@ let pending;
 const refresh=()=>{clearTimeout(pending);pending=setTimeout(()=>{if(ready){backup();apply(tree())}},150)};
 // ถ้าเซิร์ฟเวอร์ทำข้อมูลหาย ให้ส่งข้อมูลสำรองในเครื่องกลับขึ้นไป
 const restore=()=>Object.entries(cache).forEach(([path,v])=>{if(!(path in remote)&&valid(path,v))send(path,v)});
-function resume(){let s;try{s=JSON.parse(sessionStorage.getItem(SESSION))}catch(e){}if(!s||me||staff)return;
+function resume(){let s;try{s=JSON.parse(sessionStorage.getItem(SESSION)||localStorage.getItem(SESSION))}catch(e){}if(!s||me||staff)return;
 if(s.staff)staff=s.staff;else if(Object.hasOwn(S.users,s.me)&&S.users[s.me].h===s.h)me=s.me;else return;enter()}
 function connect(){const status=t=>$('net').textContent=t;status('🟡 กำลังเชื่อมต่อ...');
 if(!window.mqtt)return status('🔴 โหลดระบบออนไลน์ไม่ได้');
