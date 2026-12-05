@@ -241,7 +241,7 @@ const TEAM=[['✅\nตรวจสอบ','tCheck'],['👥\nผู้เล่�
 function show(n){const menu=staff?TEAM:PLAYER,on=menu[n][1].split(' ');document.querySelectorAll('main section').forEach(s=>s.hidden=!on.includes(s.id));[...$('nav').children].forEach((b,k)=>b.className=k===n?'on':'');scrollTo(0,0);
 const dx=n>=(show.c||0)?'40px':'-40px';show.c=n;
 document.querySelectorAll('main section:not([hidden])').forEach(s=>{s.classList.remove('swap');if($('cover').hidden){s.style.setProperty('--dx',dx);void s.offsetWidth;s.classList.add('swap')}})}
-function enter(){$('nav').replaceChildren(...(staff?TEAM:PLAYER).map((m,k)=>button(m[0],'',()=>show(k))));$('hud').hidden=!!staff;$('msg').textContent=$('rmsg').textContent=$('lmsg').textContent='';draw();show(0);
+function enter(){try{sessionStorage.setItem(SESSION,JSON.stringify(staff?{staff}:{me,h:S.users[me].h}))}catch(e){}$('nav').replaceChildren(...(staff?TEAM:PLAYER).map((m,k)=>button(m[0],'',()=>show(k))));$('hud').hidden=!!staff;$('msg').textContent=$('rmsg').textContent=$('lmsg').textContent='';draw();show(0);
 $('cover').classList.add('out');document.querySelector('main').classList.add('in');party();setTimeout(()=>$('cover').hidden=true,950)}
 function openLogin(){$('start').hidden=true;$('login').hidden=false;role(false)}
 function role(t){$('fp').hidden=t;$('ft').hidden=!t;$('rp').className=t?'':'go';$('rt').className=t?'go':'';$('lmsg').textContent=''}
@@ -259,7 +259,7 @@ $('ft').onsubmit=e=>{e.preventDefault();if(!ready)return $('lmsg').textContent='
 if(!n.startsWith('ทีมงาน')||n.length<7)return $('lmsg').textContent='พิมพ์คำว่า ทีมงาน ตามด้วยชื่อ';
 if($('code').value!==TEAM_CODE)return $('lmsg').textContent='รหัสลับทีมงานไม่ถูกต้อง';
 staff=n;me=null;e.target.reset();enter()};
-$('logout').onclick=()=>{closeProfile();me=staff=null;$('form').reset();const c=$('cover');c.hidden=false;c.classList.remove('out');document.querySelector('main').classList.remove('in');role(false);scrollTo(0,0)};
+$('logout').onclick=()=>{try{sessionStorage.removeItem('th2login')}catch(e){}closeProfile();me=staff=null;$('form').reset();const c=$('cover');c.hidden=false;c.classList.remove('out');document.querySelector('main').classList.remove('in');role(false);scrollTo(0,0)};
 FACES.forEach(f=>$('faces').append(button(f,'',()=>{delete S.users[me].photo;S.users[me].face=f;save();draw()})));
 $('rform').onsubmit=e=>{e.preventDefault();const text=$('text').value.trim();if(!text)return $('rmsg').textContent='พิมพ์ข้อความก่อนส่ง';S.notes.unshift({t:Date.now(),from:me||staff,kind:$('kind').value,text});save();$('text').value='';$('rmsg').textContent='ส่งแล้ว ขอบคุณครับ';draw()};
 async function read(f){const h=await hash(await f.arrayBuffer());const bm=await createImageBitmap(f),c=el('canvas'),s=Math.min(1,320/Math.max(bm.width,bm.height));c.width=bm.width*s;c.height=bm.height*s;c.getContext('2d').drawImage(bm,0,0,c.width,c.height);
@@ -348,7 +348,10 @@ Object.keys(S.users).forEach(n=>rec('users/'+enc(n),S.users[n]));
 LISTS.forEach(k=>S[k].forEach(x=>{if(!x.id)x.id=newId();rec(k+'/'+x.id,x)}));
 S.hashes.forEach((h,i)=>rec('hashes/'+enc(h),{h,p:S.phashes[i]||''}));return o}
 const rid=k=>k.split('/').slice(0,2).join('/');
-function send(path,v){if(v===null)delete remote[path];else remote[path]=v;net.publish(ROOM+path,v===null?'':JSON.stringify(v),{qos:1,retain:true},e=>{if(e)toast('ส่งข้อมูลไม่สำเร็จ ลองใหม่')})}
+const CACHE='th2backup',SESSION='th2login';
+let cache={};try{cache=JSON.parse(localStorage.getItem(CACHE))||{}}catch(e){}
+const backup=()=>{Object.assign(cache,remote);try{localStorage.setItem(CACHE,JSON.stringify(cache))}catch(e){}};
+function send(path,v){if(v===null)v={_del:Date.now()};remote[path]=v;backup();net.publish(ROOM+path,JSON.stringify(v),{qos:1,retain:true},e=>{if(e)toast('ส่งข้อมูลไม่สำเร็จ ลองใหม่')})}
 function push(){if(!net||!ready)return false;const now=flat(),changed=new Set(),recs={};
 Object.keys({...base,...now}).forEach(k=>{if(now[k]!==base[k])changed.add(rid(k))});
 Object.keys(now).forEach(k=>{const r=rid(k);if(changed.has(r))(recs[r]=recs[r]||{})[k.split('/')[2]]=JSON.parse(now[k])});
@@ -370,23 +373,28 @@ if(seen)now.forEach(({kind,x,s},id)=>{const old=seen.get(id);
 if(staff&&!old){toast(kind==='item'?'📸 '+x.u+' ส่งภารกิจใหม่ ('+x.name+')':kind==='note'?'✉️ '+x.from+': '+x.text:'🚩 '+x.from+' รายงาน '+x.target);if(navigator.vibrate)navigator.vibrate(150)}
 if(me&&kind==='item'&&x.u===me&&old&&old.s==='w'&&s!=='w'){toast(s==='y'?'🎉 ภารกิจ'+x.name+'ได้รับอนุมัติ +'+x.p+' XP':'ภารกิจ'+x.name+'ไม่ผ่าน');if(s==='y')party()}});
 seen=now}
-function tree(){const d={};Object.entries(remote).forEach(([path,v])=>{const[k,id]=path.split('/'),x=JSON.parse(JSON.stringify(v));if(!id)d[k]=x;else(d[k]=d[k]||{})[id]=x});return d}
+function tree(){const d={};Object.entries(remote).forEach(([path,v])=>{if(v._del)return;const[k,id]=path.split('/'),x=JSON.parse(JSON.stringify(v));if(!id)d[k]=x;else(d[k]=d[k]||{})[id]=x});return d}
 // ข้อมูลมาจากเซิร์ฟเวอร์สาธารณะ จึงตรวจรูปแบบก่อนใช้
 function valid(path,v){const k=path.split('/')[0];if(k==='start')return Number.isFinite(v);if(!v||typeof v!=='object')return false;
+if(v._del)return Number.isFinite(v._del);
 if(k==='users')return typeof v.h==='string'&&(!v.photo||String(v.photo).startsWith('data:image/'))&&(!v.warns||Array.isArray(v.warns));
 if(k==='items')return Number.isFinite(v.t)&&typeof v.u==='string'&&Number.isFinite(v.p)&&String(v.img).startsWith('data:image/');
 if(k==='notes')return Number.isFinite(v.t)&&typeof v.text==='string';
 if(k==='reports')return Number.isFinite(v.t)&&typeof v.target==='string';
 return k==='hashes'&&typeof v.h==='string'}
 let pending;
-const refresh=()=>{clearTimeout(pending);pending=setTimeout(()=>{if(ready)apply(tree())},150)};
+const refresh=()=>{clearTimeout(pending);pending=setTimeout(()=>{if(ready){backup();apply(tree())}},150)};
+// ถ้าเซิร์ฟเวอร์ทำข้อมูลหาย ให้ส่งข้อมูลสำรองในเครื่องกลับขึ้นไป
+const restore=()=>Object.entries(cache).forEach(([path,v])=>{if(!(path in remote)&&valid(path,v))send(path,v)});
+function resume(){let s;try{s=JSON.parse(sessionStorage.getItem(SESSION))}catch(e){}if(!s||me||staff)return;
+if(s.staff)staff=s.staff;else if(Object.hasOwn(S.users,s.me)&&S.users[s.me].h===s.h)me=s.me;else return;enter()}
 function connect(){const status=t=>$('net').textContent=t;status('🟡 กำลังเชื่อมต่อ...');
 if(!window.mqtt)return status('🔴 โหลดระบบออนไลน์ไม่ได้');
 const probe=ROOM+'probe/'+newId();let started=false;
 net=mqtt.connect('wss://broker.emqx.io:8084/mqtt');
 net.on('connect',()=>{status(ready?'🟢 ออนไลน์ เรียลไทม์':'🟡 กำลังโหลดข้อมูล...');net.subscribe(ROOM+'#',{qos:1},()=>net.publish(probe,'1',{qos:1}))});
 net.on('close',()=>status('🔴 ออฟไลน์'));
-net.on('message',(topic,data)=>{if(topic===probe){if(!started){started=true;setTimeout(()=>{ready=true;if(!remote.start)send('start',midnight(Date.now()));apply(tree());status('🟢 ออนไลน์ เรียลไทม์')},1500)}else status('🟢 ออนไลน์ เรียลไทม์');return}
+net.on('message',(topic,data)=>{if(topic===probe){if(!started){started=true;setTimeout(()=>{ready=true;restore();if(!remote.start)send('start',midnight(Date.now()));backup();apply(tree());status('🟢 ออนไลน์ เรียลไทม์');resume()},3000)}else status('🟢 ออนไลน์ เรียลไทม์');return}
 const path=topic.slice(ROOM.length);if(path.startsWith('probe/'))return;const text=data.toString();
 if(!text)delete remote[path];else{try{const v=JSON.parse(text);if(!valid(path,v))return;remote[path]=v}catch(e){return}}refresh()})}
 connect();
